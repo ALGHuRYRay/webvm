@@ -1,14 +1,17 @@
-FROM i386/debian:bookworm-slim
+FROM --platform=linux/386 debian:bookworm-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Install minimal X11 server, lightweight window manager, and 32-bit Wine
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Ensure valid Debian Bookworm sources and install X11 + 32-bit Wine
+RUN echo "deb http://debian.org bookworm main contrib non-free" > /etc/apt/sources.list && \
+    echo "deb http://debian.org bookworm-security main contrib non-free" >> /etc/apt/sources.list && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends \
     ca-certificates \
     bash \
     xserver-xorg-core \
     xserver-xorg-video-fbdev \
-    xserver-xorg-input-evdev \
+    xserver-xorg-input-libinput \
     xinit \
     fluxbox \
     xterm \

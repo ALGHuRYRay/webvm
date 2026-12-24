@@ -1,0 +1,37 @@
+FROM i386/debian:bookworm-slim
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install minimal X11 server, lightweight window manager, and 32-bit Wine
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    bash \
+    xserver-xorg-core \
+    xserver-xorg-video-fbdev \
+    xserver-xorg-input-evdev \
+    xinit \
+    fluxbox \
+    xterm \
+    wine \
+    wine32 \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create default user and set passwords matching WebVM defaults
+RUN useradd -m user && echo "user:password" | chpasswd && echo "root:password" | chpasswd
+
+# Pre-initialize the 32-bit Wine prefix during build to save boot time
+USER user
+ENV HOME=/home/user
+ENV WINEPREFIX=/home/user/.wine
+ENV WINEARCH=win32
+RUN wineboot --init
+
+# Configure X11 to auto-launch Fluxbox and a terminal window
+RUN echo "fluxbox &" > /home/user/.xinitrc && \
+    echo "exec xterm" >> /home/user/.xinitrc
+
+USER root
+WORKDIR /home/user
+ENV HOME="/home/user" TERM="xterm" USER="user" SHELL="/bin/bash" LANG="en_US.UTF-8" LC_ALL="C"
+CMD ["/bin/bash"]

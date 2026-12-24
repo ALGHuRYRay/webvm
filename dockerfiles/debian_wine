@@ -1,17 +1,14 @@
-FROM --platform=linux/386 debian:bookworm-slim
+FROM --platform=linux/386 docker.io/i386/debian:bookworm
 
-ENV DEBIAN_FRONTEND=noninteractive
+ARG DEBIAN_FRONTEND=noninteractive
 
-# Ensure valid Debian Bookworm sources and install X11 + 32-bit Wine
-RUN echo "deb http://debian.org bookworm main contrib non-free" > /etc/apt/sources.list && \
-    echo "deb http://debian.org bookworm-security main contrib non-free" >> /etc/apt/sources.list && \
-    apt-get update && \
+RUN apt-get update && apt-get -y upgrade && \
     apt-get install -y --no-install-recommends \
     ca-certificates \
     bash \
     xserver-xorg-core \
+    xserver-xorg-legacy \
     xserver-xorg-video-fbdev \
-    xserver-xorg-input-libinput \
     xinit \
     fluxbox \
     xterm \
@@ -19,21 +16,20 @@ RUN echo "deb http://debian.org bookworm main contrib non-free" > /etc/apt/sourc
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-# Create default user and set passwords matching WebVM defaults
-RUN useradd -m user && echo "user:password" | chpasswd && echo "root:password" | chpasswd
+# Allow non-root users to start Xorg inside WebVM
+RUN echo "allowed_users=anybody" > /etc/X11/Xwrapper.config && \
+    echo "needs_root_rights=no" >> /etc/X11/Xwrapper.config
 
-# Pre-initialize the 32-bit Wine prefix during build to save boot time
-USER user
-ENV HOME=/home/user
-ENV WINEPREFIX=/home/user/.wine
-ENV WINEARCH=win32
-RUN wineboot --init
+# Create default user matching WebVM expectations
+RUN useradd -m user && echo "user:password" | chpasswd
 
 # Configure X11 to auto-launch Fluxbox and a terminal window
+USER user
 RUN echo "fluxbox &" > /home/user/.xinitrc && \
     echo "exec xterm" >> /home/user/.xinitrc
 
 USER root
-WORKDIR /home/user
-ENV HOME="/home/user" TERM="xterm" USER="user" SHELL="/bin/bash" LANG="en_US.UTF-8" LC_ALL="C"
-CMD ["/bin/bash"]
+WORKDIR /home/user/
+ENV HOME="/home/user" TERM="xterm" USER="user" SHELL="/bin/bash" EDITOR="vim" LANG="C.UTF-8" WINEARCH="win32" WINEPREFIX="/home/user/.wine"
+RUN echo 'root:password' | chpasswd
+CMD [ "/bin/bash" ]

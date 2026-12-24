@@ -1,10 +1,18 @@
-FROM --platform=linux/386 docker.io/i386/debian:bookworm
+FROM docker.io/i386/debian:bookworm
 ARG DEBIAN_FRONTEND=noninteractive
 
-RUN apt-get clean && apt-get update && apt-get -y upgrade
-RUN apt-get -y install apt-utils \
+# Update package lists and install X11 display server, window manager, utilities, and Wine in one cached-safe layer
+RUN apt-get update && apt-get -y upgrade && \
+    apt-get -y install \
+    apt-utils \
     ca-certificates \
-    xorg \
+    curl \
+    wget \
+    unzip \
+    nano \
+    xserver-xorg-core \
+    xserver-xorg-video-fbdev \
+    xserver-xorg-input-evdev \
     xinit \
     fluxbox \
     xterm \
@@ -12,20 +20,30 @@ RUN apt-get -y install apt-utils \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
+# Allow non-root user to launch X11 display inside WebVM
 RUN echo "allowed_users=anybody" > /etc/X11/Xwrapper.config && \
     echo "needs_root_rights=no" >> /etc/X11/Xwrapper.config
 
+# Create default user and copy WebVM example files
 RUN useradd -m user && echo "user:password" | chpasswd
 COPY --chown=user:user ./examples /home/user/examples
 RUN chmod -R +x /home/user/examples/lua
 
+# Configure graphical desktop to launch Fluxbox and an xterm window when running startx
 RUN echo "fluxbox &" > /home/user/.xinitrc && \
     echo "exec xterm" >> /home/user/.xinitrc && \
     chown user:user /home/user/.xinitrc
 
-# We set WORKDIR, as this gets extracted by webvm to be used as the cwd. This is optional.
+# Set WebVM working directory and environment variables
 WORKDIR /home/user/
-# We set env, as this gets extracted by webvm. This is optional.
-ENV HOME="/home/user" TERM="xterm" USER="user" SHELL="/bin/bash" EDITOR="vim" LANG="C.UTF-8" WINEARCH="win32" WINEPREFIX="/home/user/.wine"
+ENV HOME="/home/user" \
+    TERM="xterm" \
+    USER="user" \
+    SHELL="/bin/bash" \
+    EDITOR="nano" \
+    LANG="C.UTF-8" \
+    WINEARCH="win32" \
+    WINEPREFIX="/home/user/.wine"
+
 RUN echo 'root:password' | chpasswd
 CMD [ "/bin/bash" ]
